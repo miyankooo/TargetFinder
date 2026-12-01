@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/miyankooo/TargetFinder/compare/v1.5.0...v1.6.0) (2026-12-01)
+
+
+### Features
+
+* Find First and Add to List in the unit menu, a list sized to FIND and closest quest NPCs first ([41919d9](https://github.com/miyankooo/TargetFinder/commit/41919d997476982ceb06f1df01ad6359279c9852))
+
 ## [1.5.0](https://github.com/miyankooo/TargetFinder/compare/v1.4.1...v1.5.0) (2026-11-19)
 
 
