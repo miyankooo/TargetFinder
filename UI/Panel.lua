@@ -59,6 +59,7 @@ local function CreateButton(parent, label, width)
     button:SetSize(width, 24)
     return button
 end
+ns.CreateButton = CreateButton
 
 -- CheckboxWithLabelTemplate: the minimal art Blizzard's Settings use, at the 24 px AddonList gives it
 -- (Blizzard_AddOnList/AddonList.xml:73-74). The label joins the hit rect, so a click on it toggles the box.
@@ -130,6 +131,7 @@ local function MakeMovable(frame, name, strata, position)
     frame:Hide()
     tinsert(UISpecialFrames, name)
 end
+ns.MakeMovable = MakeMovable
 
 -- A tool window on ButtonFrameTemplate: portrait, title, close button, inset, attic and button bar come from the
 -- template. The wardrobe's brown panel (CollectionsBackgroundTemplate, Mainline/SharedCollectionTemplates.xml) takes
@@ -213,7 +215,7 @@ local ADD_HELP = "Saves the typed name in this row. Enter does the same."
 local FIND_HELP = "Target Finder creates this macro and updates it whenever the list changes. Drag it to an action bar, then press it to target the first living NPC on the list that is in range."
 
 local QUEST_LABEL = "Auto Apply Quest NPCs"
-local QUEST_HELP = "Fills free rows with the kill, loot and turn-in NPCs of your quests that are closest to you. They update when you accept, turn in or abandon a quest and when you change zones, and leave once done. Names you added are never replaced."
+local QUEST_HELP = "Fills free rows with the kill, loot and turn-in NPCs of your quests, closest first, until FIND is full. They update as you move, when you accept, turn in or abandon a quest and when you change zones, and leave once done. Names you added are never replaced."
 local QUEST_REFRESH = "Right-click the minimap button or type /tf refresh to update them now, also with this box off."
 
 local MARKER_LABEL = "Apply Raid Markers"
@@ -246,7 +248,7 @@ function ns.ApplyRowInput(slot)
     if not typed then
         if current then ns.RemoveFinder(slot) end
     elseif not existingSlot then
-        ns.SetSlot(slot, typed)
+        if not ns.SetSlot(slot, typed) then input:SetText(current and current.name or "") end
     elseif existingSlot ~= slot then
         ns.Print(typed .. " is already tracked.")
         input:SetText(current and current.name or "")

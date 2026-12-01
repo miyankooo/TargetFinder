@@ -24,7 +24,7 @@ end
 
 -- FIND is RestedXP's targeting macro (RXPGuides v4.11.37 Targeting.lua:176-266, UpdateMacro): one /targetexact per row in REVERSE, so row 1 is the last line and wins, and a line that finds nothing leaves the target as it was, so a missing row hands over to the next one. Then RestedXP's /targetlasttarget [dead], which steps back from a corpse to the match before it, so a dead row 1 hands over to the living row below it. With Exact Names off the rows use /tar instead, the same TargetUnit call without exactMatch (SlashCommands.lua:479-496), so part of a name matches too.
 -- Two lines go beyond RestedXP. FIND opens with /cleartarget [dead] (SlashCommands.lua:541-546), because stepping back from a corpse the player had already targeted would jump to some older target. The same line follows the step back, so FIND never stops on a corpse: when the rows found only corpses, it leaves no target.
--- RestedXP steps back once, after row 1, so corpses on two rows still end the search. The characters the rows leave of the 255-character cap give row 2 and the rows below it a step back of their own, from the top down, so a corpse on any of them hands over too. Like RestedXP, the lowest rows drop off first when even the bare rows do not fit.
+-- RestedXP steps back once, after row 1, so corpses on two rows still end the search. The characters the rows leave of the 255-character cap give row 2 and the rows below it a step back of their own, from the top down, so a corpse on any of them hands over too. The list never holds more rows than fit (ns.FinderFits), so every row is one FIND can target.
 -- RestedXP's /tm !<marker> on Forever marks the unit FIND ends on, its "!" leaving the marker on a unit that already carries it (SlashCommands.lua:1458-1464).
 -- Addons may not mark on Forever (SetRaidTarget raised ADDON_ACTION_FORBIDDEN in game on 2026-11-08, and RestedXP's UpdateMarker returns early there), so /tm, Blizzard's secure path, is the only way. The marker line is written only while Apply Raid Markers is ticked and the player may mark.
 -- Apply Pings closes FIND with Blizzard's /ping, its secure path, since C_Ping.SendMacroPing is restricted for addons (PingManagerDocumentation.lua:53-56). It carries no ping type, so the game picks the ping as it does for a tap of the ping key (Blizzard_PingManager.lua:181 sends nil). It comes last, so it pings the unit FIND ends on. The conditions skip it without a living target, because a /ping whose conditions fail sends nothing, where a bare one pings the ground (Mainline/SlashCommandsOverrides.lua:55-75).
@@ -36,30 +36,46 @@ local CLEAR_CORPSE = "\n/cleartarget [dead]"
 -- Whether the last body carries the marker line, so a group change rewrites FIND only when that flips.
 local marking
 
+local function wantsMarker()
+    return TargetFinderCharDB.raidMarkers == true and ns.CanMark()
+end
+
+local function closingFor(marker)
+    return STEP_BACK .. CLEAR_CORPSE .. (marker and "\n/tm !" .. ns.FIND_MARKER or "") .. (TargetFinderCharDB.pings == true and PING or "")
+end
+
+local function rowCommand()
+    return TargetFinderCharDB.exactNames == false and "/tar " or "/targetexact "
+end
+
+-- Whether FIND holds every entry of list as a row beside its fixed lines under the current settings. Only the names' lengths count, so the order does not matter. This is the list's real limit, below MAX_TARGETS once names get long.
+function ns.FinderFits(list)
+    if #list == 0 then return true end
+    local size = #OPENING + #closingFor(wantsMarker()) + #list - 1
+    local command = rowCommand()
+    for _, entry in ipairs(list) do size = size + #command + #entry.name end
+    return size <= MACRO_LIMIT
+end
+
 local function buildFindBody()
     local ordered = {}
     for slot = 1, MAX_TARGETS do
         if ns.targets[slot] then ordered[#ordered + 1] = ns.targets[slot] end
     end
 
-    marking = TargetFinderCharDB.raidMarkers == true and ns.CanMark()
+    marking = wantsMarker()
 
     -- A comment-only body, so pressing FIND with an empty list leaves the current target alone instead of clearing it.
     if #ordered == 0 then return "// " .. ns.title .. " - no targets" end
 
-    local closing = STEP_BACK .. CLEAR_CORPSE .. (marking and "\n/tm !" .. ns.FIND_MARKER or "") .. (TargetFinderCharDB.pings == true and PING or "")
-    local command = TargetFinderCharDB.exactNames == false and "/tar " or "/targetexact "
+    local closing = closingFor(marking)
+    local command = rowCommand()
     local lines = {}
     for i = #ordered, 1, -1 do
         lines[#lines + 1] = command .. ordered[i].name
     end
-    local budget = MACRO_LIMIT - #OPENING - #closing
     local content = table.concat(lines, "\n")
-    while #content > budget and #lines > 1 do
-        table.remove(lines, 1)
-        content = table.concat(lines, "\n")
-    end
-    local spare = budget - #content
+    local spare = MACRO_LIMIT - #OPENING - #closing - #content
     for i = #lines - 1, 1, -1 do
         if spare < #STEP_BACK then break end
         lines[i] = lines[i] .. STEP_BACK
@@ -111,6 +127,7 @@ end
 
 -- The single write path for the tracked list: persistence is implicit because the saved variable aliases the live table. Like RestedXP's targeting macro, FIND is created when it is missing and the list holds a name, quest fills included. editOnly marks the login and group-change writes, which only edit an existing FIND, because at login the macros may not be loaded yet and a create could leave two. quiet marks the writes the player did not make, which show no combat notice.
 function ns.WriteFinderMacro(editOnly, quiet)
+    ns.FitList()
     if GetMacroIndexByName(ns.FIND_MACRO) > 0 or (not editOnly and next(ns.targets) ~= nil) then
         queueMacro(ns.FIND_MACRO, ns.FIND_ICON, buildFindBody(), quiet)
     end
@@ -125,7 +142,7 @@ end
 
 -- Marker lines follow the group role, so a roster or leader change rewrites FIND when the player gains or loses the right to mark.
 function ns.MarkingChanged()
-    return (TargetFinderCharDB.raidMarkers == true and ns.CanMark()) ~= marking
+    return wantsMarker() ~= marking
 end
 
 local events = CreateFrame("Frame")

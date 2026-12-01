@@ -26,6 +26,7 @@ Core\UnitMenu.lua
 
 UI\Suggestions.lua
 UI\Panel.lua
+UI\ReplaceDialog.lua
 UI\FinderGlow.lua
 UI\Welcome.lua
 UI\MinimapButton.lua

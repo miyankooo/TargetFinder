@@ -17,9 +17,6 @@ ns.MIN_QUERY_LENGTH = 2
 -- The documented nameplate token range. Tokens only resolve while a nameplate is actually shown.
 ns.MAX_NAMEPLATES = 40
 
--- A quest NPC counts as nearby within this many yards of the player, measured to its closest spawn.
-ns.NEARBY_YARDS = 60
-
 -- Moving this far from where the quest rows were last measured measures them again.
 ns.STEP_YARDS = 20
 

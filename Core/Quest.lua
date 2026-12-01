@@ -12,13 +12,16 @@ local npcNamesLower
 local readFailed = false
 
 -- A field that changed shape must not raise on every keystroke. The first failure is reported once with its message so it can be passed on; later ones stay quiet.
+local function reportReadFailure(message)
+    if readFailed then return end
+    readFailed = true
+    ns.Print("Could not read QuestieDB data (" .. tostring(message) .. "). Updating QuestieDB or Target Finder should fix it.")
+end
+
 local function guarded(fn, ...)
     local ok, result = pcall(fn, ...)
     if ok then return true, result end
-    if not readFailed then
-        readFailed = true
-        ns.Print("Could not read QuestieDB data (" .. tostring(result) .. "). Updating QuestieDB or Target Finder should fix it.")
-    end
+    reportReadFailure(result)
     return false, nil
 end
 
@@ -184,17 +187,21 @@ local function newNpcCollector(lib)
     return collector
 end
 
--- One pass over every NPC name, a stall QuestieDB says to take where it is invisible and never on a hover path (QuestieDB src/read/shared.lua:473-476). A keystroke is no better, so it runs at login under the loading screen; the first search builds it only if that has not happened yet.
+-- One pass over every NPC name, too long for one frame and never welcome on a keystroke. Inside a coroutine it yields every NAME_BATCH NPCs, so login spreads it across frames; the index is only published once complete.
+local NAME_BATCH = 250
+
 local function buildNpcNameIndex(lib)
     if npcNames then return end
+    local inBackground = coroutine.running()
     local seen = {}
     local list = {}
-    for _, npcId in each(lib.Npc.GetAllIds()) do
+    for i, npcId in each(lib.Npc.GetAllIds()) do
         local name = npcName(lib, npcId)
         if name and not seen[name] then
             seen[name] = true
             list[#list + 1] = name
         end
+        if inBackground and i % NAME_BATCH == 0 then coroutine.yield() end
     end
     table.sort(list)
     npcNames = list
@@ -202,6 +209,25 @@ local function buildNpcNameIndex(lib)
     for i = 1, #list do
         npcNamesLower[i] = list[i]:lower()
     end
+end
+
+-- The background pass, one batch per frame. A coroutine cannot yield through pcall, so it runs bare and a failure reads like any other QuestieDB read failure. finish runs it to its end at once.
+local indexBuilder
+
+local function stepNpcNameIndex(finish)
+    if not indexBuilder then return end
+    repeat
+        local ok, err = coroutine.resume(indexBuilder)
+        if not ok then reportReadFailure(err) end
+        if coroutine.status(indexBuilder) == "dead" then indexBuilder = nil end
+    until not (finish and indexBuilder)
+    if indexBuilder then C_Timer.After(0, function() stepNpcNameIndex() end) end
+end
+
+-- A search before the background pass is done finishes it on the spot, or runs the whole pass when none was started.
+local function ensureNpcNameIndex(lib)
+    stepNpcNameIndex(true)
+    buildNpcNameIndex(lib)
 end
 
 local function questNpcs(questId)
@@ -332,25 +358,18 @@ local function nameplateNames()
     return names
 end
 
--- Closest eight first, then order that subset by priority so the macro's top slot is the most useful thing in reach.
-local function closestByPriority(entries)
-    table.sort(entries, function(a, b) return a.dist < b.dist end)
-    local top = {}
-    for i = 1, math.min(#entries, ns.MAX_TARGETS) do top[i] = entries[i] end
-    table.sort(top, function(a, b)
-        if a.kind ~= b.kind then return a.kind < b.kind end
-        return a.dist < b.dist
-    end)
-    return top
+-- Closest first. The higher-priority kind breaks a tie, such as two NPCs on nameplates, then the order the quest log listed them.
+local function byDistance(a, b)
+    if a.dist ~= b.dist then return a.dist < b.dist end
+    if a.kind ~= b.kind then return a.kind < b.kind end
+    return a.order < b.order
 end
-
-local REACH = ns.NEARBY_YARDS * ns.NEARBY_YARDS
 
 -- Where the quest rows were last measured from, so the movement check knows how far the player has gone since.
 local lastSpot
 
--- One walk over the quest log: needed holds every name a quest still needs, inReach those within ns.NEARBY_YARDS of the player, and best the closest eight of them by priority.
-local function nearbyQuestNpcs()
+-- One walk over the quest log: needed holds every name a quest still needs, keyed by name, and ranked those the player can be measured to, closest first. An NPC's distance is its nearest spawn on the player's continent over every ID that carries its name, and one on a nameplate is right here. The list fills from the top of ranked until FIND is full.
+local function rankedQuestNpcs()
     local lib = questDB()
     if not lib then return nil end
 
@@ -359,17 +378,19 @@ local function nearbyQuestNpcs()
     local maps = spot and areaMaps(lib)
     local inView = nameplateNames()
     local needed = {}
-    local inReach = {}
-    local entries = {}
+    local seen = {}
 
     local function visit(npcId, kind)
         local name = npcName(lib, npcId)
         if not name then return end
-        needed[name] = true
-        local existing = inReach[name]
-        if existing then
-            if kind < existing.kind then existing.kind = kind end
-            return
+        local entry = needed[name]
+        if not entry then
+            entry = { name = name, kind = kind, quest = true }
+            needed[name] = entry
+            seen[#seen + 1] = entry
+            entry.order = #seen
+        elseif kind < entry.kind then
+            entry.kind = kind
         end
         local dist
         if inView[name] then
@@ -377,24 +398,26 @@ local function nearbyQuestNpcs()
         elseif maps then
             dist = spawnDistance(lib, npcId, spot, maps)
         end
-        if not dist or dist > REACH then return end
-        local entry = { name = name, dist = dist, kind = kind, quest = true }
-        entries[#entries + 1] = entry
-        inReach[name] = entry
+        if dist and (not entry.dist or dist < entry.dist) then entry.dist = dist end
     end
 
     for questId in pairs(questLog(lib)) do
         forEachQuestNpc(lib, questId, visit)
     end
 
-    return { needed = needed, inReach = inReach, best = closestByPriority(entries) }
+    local ranked = {}
+    for _, entry in ipairs(seen) do
+        if entry.dist then ranked[#ranked + 1] = entry end
+    end
+    table.sort(ranked, byDistance)
+    return { needed = needed, ranked = ranked }
 end
 
 -- Quest names from the log first, then quest NPCs, then NPC index names that start with the query, then names that contain it. Prefix before substring puts the name /target can actually acquire at the top.
 local function findSuggestions(query)
     local lib = questDB()
     if not lib then return {} end
-    buildNpcNameIndex(lib)
+    ensureNpcNameIndex(lib)
     local q = query:lower()
     local results = {}
     local picked = {}
@@ -468,19 +491,16 @@ function ns.OpenQuestNpcNames()
     return ok and names or nil
 end
 
--- Quest entries follow the quest log and the player, as RestedXP's targets follow the guide. A full sync, at login, in a new zone and when a quest is accepted, turned in or abandoned, swaps them for the closest NPCs the quests need. A light one, after an objective update and every ns.STEP_YARDS the player moves, drops what no quest needs any more or what is out of reach, and fills free slots, so the rows still in reach hold still while the player fights. A quest entry the player pinned through a quest suggestion stays out of reach and leaves only once no quest needs it. With Auto Apply Quest NPCs off only that drop runs, for every quest entry, so a turn-in still clears its rows. manual is the minimap right-click and /tf refresh, which fill the rows even with the box off. Names the player added are never touched: ns.SyncQuestEntries only ever removes or places quest entries.
-local function syncQuestNpcs(full, manual)
+-- Quest entries follow the quest log and the player, as RestedXP's targets follow the guide. Every sync, at login, in a new zone, when a quest is accepted, turned in or abandoned, after an objective update and every ns.STEP_YARDS the player moves, swaps them for the NPCs the quests still need, closest first, until FIND is full. A quest entry the player pinned through a quest suggestion stays however far away it is and leaves only once no quest needs it. With Auto Apply Quest NPCs off only that drop runs, for every quest entry, so a turn-in still clears its rows. manual is the minimap right-click and /tf refresh, which fill the rows even with the box off. Names the player added are never touched: ns.SyncQuestEntries only ever removes or places quest entries. Returns how many quest NPCs it could measure, so a refresh can tell an empty answer from a full list.
+local function syncQuestNpcs(manual)
     if not ns.QuestDataReady() then return end
     local following = TargetFinderCharDB.questNpcs or manual
     if not following and not ns.HasQuestEntries() then return end
     local needed, wanted, keep = nil, EMPTY, {}
     if following then
-        local ok, reach = guarded(nearbyQuestNpcs)
+        local ok, reach = guarded(rankedQuestNpcs)
         if not ok or not reach then return end
-        needed, wanted = reach.needed, reach.best
-        if not full then
-            for name in pairs(reach.inReach) do keep[name] = true end
-        end
+        needed, wanted = reach.needed, reach.ranked
     else
         needed = ns.OpenQuestNpcNames()
         if not needed then return end
@@ -490,23 +510,22 @@ local function syncQuestNpcs(full, manual)
         if entry and entry.quest and needed[entry.name] and (entry.pinned or not following) then keep[entry.name] = true end
     end
     ns.SyncQuestEntries(wanted, keep)
+    return #wanted
 end
 
-local syncQueued, fullQueued = false, false
+local syncQueued = false
 
--- A burst of quest events runs one sync on the next frame. A full request in the burst wins.
-local function queueSync(full)
-    fullQueued = fullQueued or full
+-- A burst of quest events runs one sync on the next frame.
+local function queueSync()
     if syncQueued then return end
     syncQueued = true
     C_Timer.After(0, function()
-        local runFull = fullQueued
-        syncQueued, fullQueued = false, false
-        syncQuestNpcs(runFull)
+        syncQueued = false
+        syncQuestNpcs()
     end)
 end
 
--- Each quest's progress as one string: the completion flag and every objective's count. QUEST_LOG_UPDATE fires for far more than progress, so the light sync runs only when one of these moved, the way Questie compares its cached objectives before it calls back (Modules/Quest/QuestLogCache.lua:249).
+-- Each quest's progress as one string: the completion flag and every objective's count. QUEST_LOG_UPDATE fires for far more than progress, so it syncs only when one of these moved, the way Questie compares its cached objectives before it calls back (Modules/Quest/QuestLogCache.lua:249).
 local progress = {}
 
 local function progressKey(questId)
@@ -533,7 +552,7 @@ local function progressMoved()
     return moved
 end
 
--- No event reports the player's position, so while the player moves a ticker checks once a second how far they went from where the rows were last measured, and every ns.STEP_YARDS it runs a light sync. It stops when the player does, so standing still costs nothing, and it only measures while Auto Apply Quest NPCs is on.
+-- No event reports the player's position, so while the player moves a ticker checks once a second how far they went from where the rows were last measured, and every ns.STEP_YARDS it syncs, so the rows stay the closest ones. It stops when the player does, so standing still costs nothing, and it only measures while Auto Apply Quest NPCs is on.
 local STEP = ns.STEP_YARDS * ns.STEP_YARDS
 local mover
 
@@ -545,14 +564,14 @@ local function checkMoved()
         local dx, dy = spot.x - lastSpot.x, spot.y - lastSpot.y
         if dx * dx + dy * dy < STEP then return end
     end
-    queueSync(false)
+    queueSync()
 end
 
--- Accepting, turning in or abandoning a quest changes which NPCs the log needs, and so does a new zone or subzone, so those run a full sync. QUEST_REMOVED fires for a turn-in and an abandon alike. A loading screen also drops the quest set, which the sync then seeds afresh.
+-- Accepting, turning in or abandoning a quest changes which NPCs the log needs, and a new zone or subzone where the player stands, so those sync. QUEST_REMOVED fires for a turn-in and an abandon alike. A loading screen also drops the quest set, which the sync then seeds afresh.
 local questEvents = CreateFrame("Frame")
 questEvents:SetScript("OnEvent", function(_, event, questId)
     if event == "QUEST_LOG_UPDATE" then
-        if progressMoved() then queueSync(false) end
+        if progressMoved() then queueSync() end
         return
     elseif event == "PLAYER_STARTED_MOVING" then
         if not mover then mover = C_Timer.NewTicker(1, checkMoved) end
@@ -572,7 +591,7 @@ questEvents:SetScript("OnEvent", function(_, event, questId)
     elseif event == "PLAYER_ENTERING_WORLD" then
         activeQuests = nil
     end
-    queueSync(true)
+    queueSync()
 end)
 
 local QUEST_EVENTS = {
@@ -580,11 +599,12 @@ local QUEST_EVENTS = {
     "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING",
 }
 
--- Login starts the quest side: the NPC name index pass runs while the loading screen still shows, and the quest events count from here on. PLAYER_ENTERING_WORLD follows login and runs the first sync.
+-- Login starts the quest side: the NPC name index begins its background pass, and the quest events count from here on. PLAYER_ENTERING_WORLD follows login and runs the first sync.
 function ns.WatchQuests()
     local lib = questDB()
     if not lib then return end
-    guarded(buildNpcNameIndex, lib)
+    indexBuilder = coroutine.create(function() buildNpcNameIndex(lib) end)
+    stepNpcNameIndex()
     for _, event in ipairs(QUEST_EVENTS) do questEvents:RegisterEvent(event) end
 end
 
@@ -592,7 +612,7 @@ end
 function ns.SetQuestNpcs(on)
     TargetFinderCharDB.questNpcs = on
     if on then
-        syncQuestNpcs(true)
+        syncQuestNpcs()
     else
         ns.SyncQuestEntries({})
     end
@@ -612,14 +632,14 @@ function ns.RefreshQuestNpcs()
         ns.Print(ns.QuestDataExcuse())
         return
     end
-    syncQuestNpcs(true, true)
+    local measured = syncQuestNpcs(true)
     local count = questEntryCount()
     if count > 0 then
         ns.Print(("Updated the quest NPCs: %d |4row:rows; filled."):format(count))
-    elseif not ns.FirstEmptySlot() then
-        ns.Print("Every row holds a name you added, so no quest NPC fits. Remove one first.")
+    elseif measured and measured > 0 then
+        ns.Print("The names you added fill FIND, so no quest NPC fits. Remove one first.")
     else
-        ns.Print("No quest NPCs found nearby.")
+        ns.Print("No quest NPCs found.")
     end
 end
 
@@ -633,8 +653,8 @@ function ns.TrackQuest(questId)
     for _, pick in ipairs(picks) do pick.pinned = true end
     ns.SyncQuestEntries(picks, nil, true)
     if not ns.SlotForName(picks[1].name) then
-        ns.Print("The list is full. Remove a name first.")
+        ns.Print("FIND is full. Remove a name first.")
         return
     end
-    syncQuestNpcs(false)
+    syncQuestNpcs()
 end
