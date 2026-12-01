@@ -18,9 +18,9 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 
 - FIND targets the first living name in range. A name it can't find, or finds only dead, hands over to the next row
 - Target Finder creates the FIND macro and keeps it up to date
-- Up to eight names, row 1 first. Drag a row by its left end to reorder. Names you add are never replaced
-- Auto Apply Quest NPCs fills free rows with the NPCs within 60 yards you need to kill, loot or talk to. They leave when you finish an objective or turn in, abandon or accept a quest
-- Find Target and Untrack at the top of NPC and player portrait right-click menus
+- As many names as FIND holds, row 1 first, up to eight. Drag a row by its left end to reorder. Names you add are never replaced
+- Auto Apply Quest NPCs fills free rows with the NPCs you need to kill, loot or talk to, closest first, until FIND is full. They leave when you finish an objective or turn in, abandon or accept a quest
+- Find Target, or Find First and Add to List once the list holds names, and Untrack at the top of NPC and player portrait right-click menus. A full list asks before a name you added makes way
 - Apply Raid Markers marks each target with a cross
 - Apply Pings pings each target as your ping key does, so your group sees it. Off until you tick it
 - Exact Names matches whole names only. Untick it to let Murloc match Murloc Forager
@@ -41,7 +41,7 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 ## Good to know
 
 - FIND is a General macro your characters share, so it needs a free General slot
-- A macro holds 255 characters, so with long names the lowest rows may not fit
+- A macro holds 255 characters, so with long names the list holds fewer than eight
 - In a group, markers need leader or assistant rights
 
 ## Requirements
