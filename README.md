@@ -11,6 +11,7 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 ## Why use it
 
 - **Questie's data, no Questie.** Quest NPCs come from QuestieDB, Questie's quest database, which the CurseForge app installs with it.
+- **QuestieDB is optional.** Disable it and FIND still targets every name you add.
 - **Like RestedXP's targeting macro.** One button for every quest, plus any NPC or player you add.
 - **Hands-free list.** Quest NPCs come and go as you move and finish objectives.
 
@@ -24,7 +25,7 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 - Apply Raid Markers marks each target with a cross
 - Apply Pings pings each target as your ping key does, so your group sees it. Off until you tick it
 - Exact Names matches whole names only. Untick it to let Murloc match Murloc Forager
-- Quest and NPC names are suggested as you type
+- Quest and NPC names are suggested as you type while QuestieDB is enabled
 
 ## Quick start
 
@@ -46,4 +47,4 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 
 ## Requirements
 
-- QuestieDB, which the CurseForge app installs with it. Questie itself is not needed
+- None. QuestieDB, which the CurseForge app installs with it, adds the quest NPCs and name suggestions. Questie itself is not needed
