@@ -1,7 +1,8 @@
 local _, ns = ...
 
--- Every menu the target frame opens (TargetFrame_OpenMenu, Mainline/TargetFrame.lua:630-680): NPCs, friendly and enemy players, party and raid members, plus the focus and boss frames. FIND targets any unit by its exact name, so players count too.
+-- Every menu the target frame opens (TargetFrame_OpenMenu, Mainline/TargetFrame.lua:630-680): NPCs, friendly and enemy players, party and raid members, plus the focus and boss frames. FIND targets any unit by its exact name, so players count too. FRIEND is the menu a right-click on a player name in chat opens (ItemRefHandlers.lua:41-42), which the friends and /who lists share.
 local UNIT_MENU_TAGS = {
+    "MENU_UNIT_FRIEND",
     "MENU_UNIT_TARGET",
     "MENU_UNIT_PLAYER",
     "MENU_UNIT_ENEMY_PLAYER",
@@ -14,13 +15,23 @@ local UNIT_MENU_TAGS = {
 -- Blizzard's unit menus open with the unit's name as their first element (UnitPopupShared.lua:110-125), so Target Finder's entries go right under it.
 local FIRST_ENTRY = 2
 
--- Blizzard fills contextData.name with the RAID_TARGET_ICON string for NPC target menus, so the unit token is the only trustworthy source of a name.
-local function menuName(context)
-    local unit = context.unit
-    if not unit or not UnitExists(unit) then return nil end
-    local name = ns.ReadableName(unit)
+local function usable(name)
     if not name or name == "" or name == UNKNOWN then return nil end
     return name
+end
+
+-- A chat name, as its player link carries it, or nil when the client hides it. Ambiguate drops the player's own realm the way chat shows the name (ChatFrameUtil.lua:1096), so it matches what UnitName gives for the same player, while another realm's name keeps its realm.
+local function chatName(name)
+    if not ns.CanAccess(name) or type(name) ~= "string" then return nil end
+    return usable(ns.Trim(Ambiguate(name, "none")))
+end
+
+-- Blizzard fills contextData.name with the RAID_TARGET_ICON string for NPC target menus, so a menu with a unit reads the name from the unit token. A chat name opens the menu with a name and no unit (FriendsFrame_ShowDropdown, Camelot/FriendsFrame.lua:199-221), so that name is used.
+local function menuName(context)
+    local unit = context.unit
+    if not unit then return chatName(context.name) end
+    if not UnitExists(unit) then return nil end
+    return usable(ns.ReadableName(unit))
 end
 
 -- Defer past the click so the menu tears down before the action writes a macro.

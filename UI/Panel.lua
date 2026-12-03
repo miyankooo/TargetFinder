@@ -199,7 +199,7 @@ local PANEL_WIDTH = 400
 local ROW_PITCH = ROW + GAP
 
 -- The attic's first line says how to fill the list. The second names the next FIND step: the first name creates it, then the player places it, then presses it.
-local HELP_ADD = "Type names below or right-click a portrait to Find Target."
+local HELP_ADD = "Type names below, or right-click a portrait or chat name."
 local STEP_CREATE = "The first name creates your FIND macro."
 local STEP_PLACE = "Drag the icon to an action bar to place FIND."
 local STEP_PRESS = "Press FIND to target the first living NPC in range."
