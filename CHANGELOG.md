@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/miyankooo/TargetFinder/compare/v1.6.0...v1.6.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* Target Finder loads and works with QuestieDB disabled ([1f7947b](https://github.com/miyankooo/TargetFinder/commit/1f7947bc15686d7ce73cc42d8431e76f90ef8ebe))
+
 ## [1.6.0](https://github.com/miyankooo/TargetFinder/compare/v1.5.0...v1.6.0) (2026-12-01)
 
 
