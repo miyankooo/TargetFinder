@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- QuestieDB, the standalone database addon Questie itself is built on, is the only quest data source: quest names, objectives and turn-in NPCs, NPC names and spawns, and item drops, all through its public LibQuestieDB API. The game's own quest log says which quests the player holds and how far each objective is. Questie itself is not needed. Each public entry point runs protected, so a changed field ends in one chat line instead of a Lua error. The rest of the addon only ever calls the ns.* functions below.
+-- QuestieDB, the standalone database addon Questie itself is built on, is the only quest data source: quest names, objectives and turn-in NPCs, NPC names and spawns, and item drops, all through its public LibQuestieDB API. The game's own quest log says which quests the player holds and how far each objective is. Questie itself is not needed. QuestieDB is an optional dependency: with it disabled or missing every quest feature stays off and answers empty, while the names the player adds work as before. Each public entry point runs protected, so a changed field ends in one chat line instead of a Lua error. The rest of the addon only ever calls the ns.* functions below.
 
 -- The LibQuestieDB contract this file is written against. RequireContract accepts a range (QuestieDB src/api.lua:94-110), so an additive QuestieDB release keeps working and an incompatible one reads as unsupported.
 local CONTRACT = 4
@@ -53,10 +53,10 @@ function ns.QuestDataReady()
     return (libraryStatus()) == "ready"
 end
 
--- Each state that keeps the quest features off needs different advice.
+-- Each state that keeps the quest features off needs different advice. Both say what still works, since QuestieDB is optional.
 local EXCUSES = {
-    absent = "QuestieDB is not loaded.",
-    unsupported = "This QuestieDB version is not supported.",
+    absent = "Quest NPCs need QuestieDB, which is disabled or missing. Names you add still work.",
+    unsupported = "Quest NPCs need a newer QuestieDB or Target Finder. Names you add still work.",
 }
 
 function ns.QuestDataExcuse()
@@ -599,10 +599,21 @@ local QUEST_EVENTS = {
     "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING",
 }
 
--- Login starts the quest side: the NPC name index begins its background pass, and the quest events count from here on. PLAYER_ENTERING_WORLD follows login and runs the first sync.
+-- Without quest data no quest entry can follow the log, so the ones a session with QuestieDB left behind would never leave. They make way for the names the player adds; the login write that follows puts FIND in step.
+local function dropQuestEntries()
+    for slot = 1, ns.MAX_TARGETS do
+        local entry = ns.targets[slot]
+        if entry and entry.quest then ns.targets[slot] = nil end
+    end
+end
+
+-- Login starts the quest side: the NPC name index begins its background pass, and the quest events count from here on. PLAYER_ENTERING_WORLD follows login and runs the first sync. Without QuestieDB nothing is watched and only the names the player adds remain.
 function ns.WatchQuests()
     local lib = questDB()
-    if not lib then return end
+    if not lib then
+        dropQuestEntries()
+        return
+    end
     indexBuilder = coroutine.create(function() buildNpcNameIndex(lib) end)
     stepNpcNameIndex()
     for _, event in ipairs(QUEST_EVENTS) do questEvents:RegisterEvent(event) end

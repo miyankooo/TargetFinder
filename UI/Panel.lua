@@ -566,7 +566,8 @@ function ns.RefreshPanel()
     updateHelp()
 
     local ready = ns.QuestDataReady()
-    panel.questBox:SetChecked(TargetFinderCharDB.questNpcs)
+    -- Without QuestieDB the box reads off, as nothing fills the list; the saved choice returns with QuestieDB.
+    panel.questBox:SetChecked(ready and TargetFinderCharDB.questNpcs)
     panel.questBox:SetEnabled(ready)
     panel.questBox.Text:SetFontObject(ready and GameFontHighlight or GameFontDisable)
     panel.markerBox:SetChecked(TargetFinderCharDB.raidMarkers)
