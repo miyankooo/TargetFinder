@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/miyankooo/TargetFinder/compare/v1.6.1...v1.7.0) (2026-12-03)
+
+
+### Features
+
+* Find Target, Find First, Add to List and Untrack on player names in chat ([00b75dc](https://github.com/miyankooo/TargetFinder/commit/00b75dc9dd7c5334d4a38d0f0208bbcae25f7b6e))
+
 ## [1.6.1](https://github.com/miyankooo/TargetFinder/compare/v1.6.0...v1.6.1) (2026-12-03)
 
 
