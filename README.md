@@ -21,7 +21,7 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 - Target Finder creates the FIND macro and keeps it up to date
 - As many names as FIND holds, row 1 first, up to eight. Drag a row by its left end to reorder. Names you add are never replaced
 - Auto Apply Quest NPCs fills free rows with the NPCs you need to kill, loot or talk to, closest first, until FIND is full. They leave when you finish an objective or turn in, abandon or accept a quest
-- Find Target, or Find First and Add to List once the list holds names, and Untrack at the top of the right-click menu of NPC and player portraits and of player names in chat. A full list asks before a name you added makes way
+- Find Target, or Find First and Add to List once the list holds names, and Untrack at the top of the right-click menu of NPC and player portraits and of player names in chat, plus Target Now on player names in chat to target them right away out of combat. A full list asks before a name you added makes way
 - Apply Raid Markers marks each target with a cross
 - Apply Pings pings each target as your ping key does, so your group sees it. Off until you tick it
 - Exact Names matches whole names only. Untick it to let Murloc match Murloc Forager
