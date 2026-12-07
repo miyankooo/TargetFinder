@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/miyankooo/TargetFinder/compare/v1.7.0...v1.8.0) (2026-12-07)
+
+
+### Features
+
+* add Target Now to chat name right-click menus ([a3bb664](https://github.com/miyankooo/TargetFinder/commit/a3bb664b60f1b33981cf25d88090739e9446b409))
+
 ## [1.7.0](https://github.com/miyankooo/TargetFinder/compare/v1.6.1...v1.7.0) (2026-12-03)
 
 
