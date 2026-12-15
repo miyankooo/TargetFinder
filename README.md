@@ -4,16 +4,16 @@
 
 One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, using Questie's data without Questie.
 
-- **Fills** your list with the quest NPCs near you
-- **Targets** the first living one in range with one press
-- **Marks** and pings it for your group
+- Fills your list with the quest NPCs near you
+- Targets the first living one in range with one press
+- Marks and pings it for your group
 
 ## Why use it
 
-- **Questie's data, no Questie.** Quest NPCs come from QuestieDB, Questie's quest database, which the CurseForge app installs with it.
-- **QuestieDB is optional.** Disable it and FIND still targets every name you add.
-- **Like RestedXP's targeting macro.** One button for every quest, plus any NPC or player you add.
-- **Hands-free list.** Quest NPCs come and go as you move and finish objectives.
+- Questie's data, no Questie. Quest NPCs come from QuestieDB, Questie's quest database.
+- QuestieDB is optional. Disable it and FIND still targets every name you add.
+- Like RestedXP's targeting macro. One button for every quest, plus any NPC or player you add.
+- Hands-free list. Quest NPCs come and go as you move and finish objectives.
 
 ## Features
 
@@ -32,7 +32,7 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 1. Type `/tf` or click the minimap button
 2. Add a name: type it in a row, right-click a portrait or chat name and pick Find Target, or type `/tf add` with a target selected
 3. Target Finder opens the macro book on FIND. Drag its glowing icon to an action bar, or drag the icon in the window's top-left corner
-4. Press **FIND**
+4. Press FIND
 5. Right-click the minimap button or type `/tf refresh` to update the quest NPCs where you stand
 
 ## Commands
@@ -44,7 +44,3 @@ One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, 
 - FIND is a General macro your characters share, so it needs a free General slot
 - A macro holds 255 characters, so with long names the list holds fewer than eight
 - In a group, markers need leader or assistant rights
-
-## Requirements
-
-- None. QuestieDB, which the CurseForge app installs with it, adds the quest NPCs and name suggestions. Questie itself is not needed
