@@ -1,9 +1,11 @@
-local _, ns = ...
+local addonName, ns = ...
 
 -- QuestieDB, the standalone database addon Questie itself is built on, is the only quest data source: quest names, objectives and turn-in NPCs, NPC names and spawns, and item drops, all through its public LibQuestieDB API. The game's own quest log says which quests the player holds and how far each objective is. Questie itself is not needed. QuestieDB is an optional dependency: with it disabled or missing every quest feature stays off and answers empty, while the names the player adds work as before. Each public entry point runs protected, so a changed field ends in one chat line instead of a Lua error. The rest of the addon only ever calls the ns.* functions below.
 
--- The LibQuestieDB contract this file is written against. RequireContract accepts a range (QuestieDB src/api.lua:94-110), so an additive QuestieDB release keeps working and an incompatible one reads as unsupported.
-local CONTRACT = 4
+-- The LibQuestieDB contract this file is written against. GetLibQuestieDB accepts a range (QuestieDB src/api.lua:105-163), so an additive QuestieDB release keeps working and an incompatible one reads as unsupported.
+local CONTRACT = 6
+-- A QuestieDB before 1.1.12 has no GetLibQuestieDB, only its global. Contract 4 is the oldest with every reader this file calls.
+local LEGACY_CONTRACT = 4
 
 local EMPTY = {}
 
@@ -34,23 +36,29 @@ local function isReader(entity)
     return type(entity) == "table" and type(entity.Get) == "function" and type(entity.GetAllIds) == "function"
 end
 
--- "absent" when QuestieDB did not load, "unsupported" when it speaks another contract or lacks a reader this file calls, else "ready" and the library.
-local function libraryStatus()
-    local lib = _G.LibQuestieDB
-    if type(lib) ~= "table" then return "absent" end
-    if type(lib.RequireContract) ~= "function" or not lib.RequireContract(CONTRACT) then return "unsupported" end
-    if not (isReader(lib.Quest) and isReader(lib.Npc) and isReader(lib.Item)) then return "unsupported" end
+-- "absent" when QuestieDB did not load, "unsupported" when it refuses this file's contract or lacks a reader this file calls, else "ready" and the library. Asked once, since the optional dependency has loaded before this file or not at all.
+local function loadLibrary()
+    local lib
+    if GetLibQuestieDB then
+        -- Nil when QuestieDB refuses the contract, and QuestieDB then tells the player what to update.
+        lib = GetLibQuestieDB(CONTRACT, addonName)
+    else
+        lib = _G.LibQuestieDB
+        if type(lib) ~= "table" then return "absent" end
+        if type(lib.RequireContract) ~= "function" or not lib.RequireContract(LEGACY_CONTRACT) then return "unsupported" end
+    end
+    if not (type(lib) == "table" and isReader(lib.Quest) and isReader(lib.Npc) and isReader(lib.Item)) then return "unsupported" end
     return "ready", lib
 end
 
+local libraryStatus, library = loadLibrary()
+
 local function questDB()
-    local status, lib = libraryStatus()
-    if status == "ready" then return lib end
-    return nil
+    return library
 end
 
 function ns.QuestDataReady()
-    return (libraryStatus()) == "ready"
+    return libraryStatus == "ready"
 end
 
 -- Each state that keeps the quest features off needs different advice. Both say what still works, since QuestieDB is optional.
@@ -60,7 +68,7 @@ local EXCUSES = {
 }
 
 function ns.QuestDataExcuse()
-    return EXCUSES[(libraryStatus())]
+    return EXCUSES[libraryStatus]
 end
 
 -- The quests in the player's log. The log API lists only the quests under expanded headers (Blizzard's own quest search expands every header first, QuestMapFrame.lua:162-175), so the set is seeded by asking C_QuestLog.IsOnQuest about every quest QuestieDB knows, then kept by QUEST_ACCEPTED and QUEST_REMOVED. A loading screen drops it, so the next read seeds it afresh.
