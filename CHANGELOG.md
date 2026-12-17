@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/miyankooo/TargetFinder/compare/v1.8.0...v1.8.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* get QuestieDB through GetLibQuestieDB with contract 6, reading the LibQuestieDB global only on a QuestieDB before 1.1.12 ([8247f59](https://github.com/miyankooo/TargetFinder/commit/8247f59f9fb9a469d321cc83c333be2c8b43a2ce)), closes [#12](https://github.com/miyankooo/TargetFinder/issues/12)
+
 ## [1.8.0](https://github.com/miyankooo/TargetFinder/compare/v1.7.0...v1.8.0) (2026-12-07)
 
 
