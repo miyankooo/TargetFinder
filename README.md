@@ -1,5 +1,3 @@
-<img src="https://raw.githubusercontent.com/miyankooo/TargetFinder/main/.github/icon.png" width="64" height="64" alt="">
-
 # Target Finder
 
 One FIND button targets, raid-marks and pings the quest mobs and NPCs you need, using Questie's data without Questie.
