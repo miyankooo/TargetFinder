@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/miyankooo/TargetFinder/compare/v1.8.1...v1.8.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* finished kill targets leave FIND when another objective lists them too ([f3a1f8a](https://github.com/miyankooo/TargetFinder/commit/f3a1f8ad0bd59a5c1f12323fc1e6d5143ce2fad2))
+
 ## [1.8.1](https://github.com/miyankooo/TargetFinder/compare/v1.8.0...v1.8.1) (2026-12-17)
 
 
