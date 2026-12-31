@@ -97,7 +97,7 @@ local function orderedObjectives(lib, questId)
     end
     local raw = lib.Quest.Get(questId, "objectives")
     if type(raw) == "table" then
-        for _, creature in each(raw[1]) do add({ ids = { creature[1] } }) end
+        for _, creature in each(raw[1]) do add({ ids = { creature[1] }, creature = creature[1] }) end
         for _ in each(raw[2]) do add({}, first.objectObjectiveFirst) end
         for _, item in each(raw[3]) do add({ item = item[1] }, first.itemObjectiveFirst) end
         if raw[4] then add({}) end
@@ -131,9 +131,16 @@ end
 
 -- Kill targets and item droppers for every objective the game still counts as open. A missing row counts as open, so a quest whose objectives have not loaded yet still offers its NPCs.
 local function forEachObjectiveNpc(lib, objectives, rows, visit)
+    -- Skip an NPC whose own kill objective is done, since QuestieDB can list it under another open one too.
+    local finished = {}
+    for index, objective in ipairs(objectives) do
+        if objective.creature and rowDone(rows[index]) then finished[objective.creature] = true end
+    end
     for index, objective in ipairs(objectives) do
         if not rowDone(rows[index]) then
-            for _, id in each(objective.ids) do visit(id, ns.KIND_KILL) end
+            for _, id in each(objective.ids) do
+                if not finished[id] then visit(id, ns.KIND_KILL) end
+            end
             if objective.item then
                 -- An item can also come out of a container item, such as a crate, so the container's droppers count too, one level deep.
                 local sources = { objective.item }
