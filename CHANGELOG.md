@@ -5,7 +5,7 @@
 
 ### Bug Fixes
 
-* friends, guild and /who lists no longer risk errors after you pick a Target Finder entry in a player menu ([7139ac4](https://github.com/miyankooo/TargetFinder/commit/7139ac4575e0e290b4ad390512228368f2b2f531))
+* friends and /who lists no longer risk errors after you pick a Target Finder entry in a player menu ([7139ac4](https://github.com/miyankooo/TargetFinder/commit/7139ac4575e0e290b4ad390512228368f2b2f531))
 
 ## [1.9.0](https://github.com/miyankooo/TargetFinder/compare/v1.8.2...v1.9.0) (2027-01-01)
 
