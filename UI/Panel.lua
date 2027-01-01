@@ -97,8 +97,12 @@ local function CreateRemoveButton(parent)
     return button
 end
 
--- The collections panel's ornaments, which a tool window leaves out.
-local BACKGROUND_CORNERS = { "BGCornerTopLeft", "BGCornerTopRight", "BGCornerBottomLeft", "BGCornerBottomRight" }
+-- The Auction House's dark panel over an inset's marble, stretched as Blizzard stretches it behind its own lists.
+local function DarkenInset(inset)
+    inset.Bg:SetHorizTile(false)
+    inset.Bg:SetVertTile(false)
+    inset.Bg:SetAtlas("auctionhouse-background-index")
+end
 
 -- Restores a saved position, or centres the frame.
 local function RestorePosition(frame, position)
@@ -133,19 +137,11 @@ local function MakeMovable(frame, name, strata, position)
 end
 ns.MakeMovable = MakeMovable
 
--- A tool window on ButtonFrameTemplate: portrait, title, close button, inset, attic and button bar come from the
--- template. The wardrobe's brown panel (CollectionsBackgroundTemplate, Mainline/SharedCollectionTemplates.xml) takes
--- the inset's place without its corner ornaments; Inset stays the content parent and draws nothing.
+-- A tool window on ButtonFrameTemplate, which brings the portrait, title, close button, inset, attic and button bar.
 local function CreateWindow(name, title, icon, width, height, position)
     local frame = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
     frame:SetSize(width, height)
-    frame.Inset.Bg:Hide()
-    frame.Inset.NineSlice:Hide()
-    local background = CreateFrame("Frame", nil, frame, "CollectionsBackgroundTemplate")
-    background:ClearAllPoints()
-    background:SetAllPoints(frame.Inset)
-    for _, corner in ipairs(BACKGROUND_CORNERS) do background[corner]:Hide() end
-    frame.Background = background
+    DarkenInset(frame.Inset)
     frame:SetTitle(title)
     frame:SetPortraitToAsset(icon)
 
@@ -160,8 +156,7 @@ local function CreateWindow(name, title, icon, width, height, position)
     return frame
 end
 
--- A help line in the attic, from title left 58 to the rows' right edge, cut rather than wrapped. Two lines sit one
--- gap either side of the attic's middle: a gold how-to over a white next step.
+-- The attic's help line, from title left 58 to the rows' right edge, cut rather than wrapped.
 local function CreateAtticLine(frame, fontObject, y, rightOffset)
     local line = CreateText(frame, fontObject)
     line:SetPoint("LEFT", frame, "TOPLEFT", 58, y)
@@ -192,19 +187,18 @@ end
 -- A tool window with a list and a row of actions is the job Blizzard gives ButtonFrameTemplate (Mainline/SharedUIPanelTemplates.xml:711), which CreateWindow builds. The dialog chrome is for small popups, which eight editable rows are not.
 local PANEL_NAME = "TargetFinderFrame"
 
--- Wide enough that each line of the attic help fits beside the portrait. The bar's checkboxes can widen it (fitBarWidth).
+-- Wide enough that the attic's help line fits beside the portrait. The bar's checkboxes can widen it (fitBarWidth).
 local PANEL_WIDTH = 400
 
 -- Editable rows sit one gap apart, so the 20px edit boxes never touch.
 local ROW_PITCH = ROW + GAP
 
--- The attic's first line says how to fill the list. The second names the next FIND step: the first name creates it, then the player places it, then presses it.
-local HELP_ADD = "Type names below, or right-click a portrait or chat name."
-local STEP_CREATE = "The first name creates your FIND macro."
+-- The attic names the next FIND step: the first name creates it, then the player places it, then presses it.
+local STEP_CREATE = "Type a name or right-click a portrait to start."
 local STEP_PLACE = "Drag the icon to an action bar to place FIND."
 local STEP_PRESS = "Press FIND to target the first living NPC in range."
 
--- The list's empty state. The rows fill the inset, so instead of a centred line over them the first row's own grey hint says what the list takes while nothing is listed; the attic's gold line already says how to fill it.
+-- The list's empty state is the first row's own grey hint.
 local EMPTY_HINT = "NPC or player name"
 
 local NAME_HELP = "Type an NPC or player name and press Enter."
@@ -319,8 +313,8 @@ local function buildRowButtons(row, slot)
     row.removeBtn = removeBtn
 end
 
--- Dragging a row by its icon column moves its name to another row, the way Blizzard's lists reorder (ScrollUtil.lua:1552-1580, ConfigureDragBehavior): the dragged row fades to half, and Blizzard's drag line marks where it lands, above the row under the cursor when it moves up and below it when it moves down. The rows are no ScrollBox, so the same look is built from the same template.
-local DRAG_LINE_OFFSET = 3
+-- Dragging a row by its icon column moves its name: the row fades to half and a gold line marks the gap it lands in.
+local DRAG_LINE_OFFSET = GAP / 2
 local dragFrom, dragTo, dragLine
 
 local function rowUnderCursor()
@@ -352,7 +346,10 @@ end
 local function startRowDrag(handle, slot)
     if not ns.targets[slot] then return end
     dragFrom, dragTo = slot, slot
-    dragLine = dragLine or CreateFrame("Frame", nil, panel.Inset, "ScrollBoxDragLineTemplate")
+    if not dragLine then
+        dragLine = panel.Inset:CreateTexture(nil, "ARTWORK")
+        dragLine:SetAtlas("Options_HorizontalDivider", true)
+    end
     panel.rows[slot]:SetAlpha(0.5)
     handle:SetScript("OnUpdate", placeDragLine)
 end
@@ -426,13 +423,9 @@ local function buildFindIcon(frame)
     AttachTooltip(button, fillFindTooltip)
 end
 
--- Two lines of help in the attic, the band between the title bar and the Inset, one gap either side of the band's middle: a gold line on how to fill the list over a white line with the next FIND step, as Blizzard sets gold over white. Their right edge lines up with the rows below.
 local function buildAtticHelp(frame)
     local atticMiddle = (PANEL_INSET_TOP_OFFSET + PANEL_INSET_ATTIC_OFFSET) / 2
-    local rightOffset = PANEL_INSET_RIGHT_OFFSET - PADDING
-    frame.help = CreateAtticLine(frame, GameFontNormal, atticMiddle + GAP, rightOffset)
-    frame.help:SetText(HELP_ADD)
-    frame.nextStep = CreateAtticLine(frame, GameFontHighlight, atticMiddle - GAP, rightOffset)
+    frame.nextStep = CreateAtticLine(frame, GameFontHighlight, atticMiddle, PANEL_INSET_RIGHT_OFFSET - PADDING)
 end
 
 -- Blizzard's tooltip helpers carry the standard tooltip colours; the error line says why the box is off.
@@ -533,7 +526,7 @@ end
 
 local function buildPanel()
     panel = CreateWindow(PANEL_NAME, ns.title, ns.ADDON_ICON, PANEL_WIDTH, panelHeight(), ns.db.position)
-    -- Blizzard's own setter for the bar under the Inset (Mainline/SharedUIPanelTemplates.lua:57). The brown panel is anchored to the Inset, so it follows.
+    -- Blizzard's own setter for the bar under the Inset (Mainline/SharedUIPanelTemplates.lua:57).
     FrameTemplate_SetButtonBarHeight(panel, BAR_HEIGHT)
     -- Dropping FIND on a bar while the window is open switches the step line. Bar slots change in bursts on every
     -- form and page swap, so the event is only watched while the window shows.
