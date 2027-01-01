@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/miyankooo/TargetFinder/compare/v1.8.2...v1.9.0) (2027-01-01)
+
+
+### Features
+
+* the window has the Auction House's dark panel and one line of help ([cc89bbe](https://github.com/miyankooo/TargetFinder/commit/cc89bbe65c0107dbc3bcca6b823efe7046191b65))
+
 ## [1.8.2](https://github.com/miyankooo/TargetFinder/compare/v1.8.1...v1.8.2) (2026-12-31)
 
 
