@@ -28,6 +28,7 @@ local function hideOverlay()
     if not targetOverlay then return end
     targetOverlay.host = nil
     targetOverlay.menu = nil
+    targetOverlay.entry = nil
     targetOverlay.targetName = nil
     targetOverlay:ClearAllPoints()
     targetOverlay:Hide()
@@ -64,14 +65,15 @@ local function getTargetOverlay()
 
     -- PostClick runs after InsecureActionButtonTemplate's secure OnClick without replacing it.
     overlay:SetScript("PostClick", function(self)
-        local menu = self.menu
+        local menu, entry = self.menu, self.entry
         hideOverlay()
         if InCombatLockdown() then
             UIErrorsFrame:AddExternalErrorMessage(COMBAT_BLOCK)
         else
             PlaySound(MenuVariants.GetButtonSoundKit())
         end
-        if menu then menu:Close() end
+        -- A response closes the menu in Blizzard's own code, because menu:Close() from here taints the list under it (Menu.lua:2376).
+        if menu then menu:SendResponse(entry, MenuResponse.Close) end
     end)
 
     -- Menu.lua raises the menu's frame level right before Show (Menu.lua:2531-2532), after element initializers run, so OnShow aligns the overlay above the row and OnClose clears it before teardown.
@@ -111,7 +113,11 @@ end
 
 -- Defer past the click so the menu tears down before the action writes a macro.
 local function menuButton(label, help, action)
-    local button = MenuUtil.CreateButton(label, function() C_Timer.After(0, action) end)
+    local button = MenuUtil.CreateButton(label, function()
+        C_Timer.After(0, action)
+        -- Close, because the default CloseAll reads this entry first and taints the list under the menu (Menu.lua:2325).
+        return MenuResponse.Close
+    end)
     button:SetTooltip(function(tooltip)
         GameTooltip_SetTitle(tooltip, label)
         GameTooltip_AddNormalLine(tooltip, help)
@@ -130,7 +136,7 @@ local function targetNowButton(name)
             GameTooltip_AddErrorLine(tooltip, COMBAT_BLOCK)
         end
     end)
-    button:AddInitializer(function(frame, _, menu)
+    button:AddInitializer(function(frame, entry, menu)
         if InCombatLockdown() then
             hideOverlay()
             return
@@ -138,6 +144,7 @@ local function targetNowButton(name)
         local overlay = getTargetOverlay()
         overlay.host = frame
         overlay.menu = menu
+        overlay.entry = entry
         overlay.targetName = name
         overlay:SetAttribute("macrotext", "/targetexact " .. name)
         overlay:ClearAllPoints()
